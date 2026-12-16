@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Send It: A Freestyle Skiing Page</title>
+    <link rel="stylesheet" href="../css/scratch.css">
+</head>
+<body>
+
+    <!-- Top bar: positioned with position: sticky in scratch.css -->
+    <div class="topbar" id="top">
+        <span class="logo">SEND IT</span>
+        <nav class="topnav">
+            <a href="#progression">Progression</a>
+            <a href="#video">Video</a>
+            <a href="#resorts">Resorts</a>
+            <a href="webapp.html">Play the Game</a>
+            <a href="../index.html" class="nav-button">Résumé Home</a>
+        </nav>
+    </div>
+
+    <!-- Hero banner -->
+    <div class="hero">
+        <img src="../images/mountain-hero.jpg" alt="Illustration of a skier flying over snowy mountains at dusk" class="hero-image">
+        <div class="hero-text">
+            <h1>Freestyle Skiing</h1>
+            <p>Park laps, side hits, and learning to spin without eating snow.</p>
+        </div>
+    </div>
+
+    <!-- Two-column layout: main content + sidebar -->
+    <div class="page-wrap">
+
+        <div class="main-content">
+
+            <div class="card">
+                <h2>Why I Love It</h2>
+                <p>Freestyle skiing is the part of skiing that feels like skateboarding on snow. Instead of racing to the bottom, you hunt for features: jumps, rails, boxes, and natural side hits. Every trick takes dozens of tries, so each clean landing feels earned. My friends and I spend most weekends lapping the terrain park and filming each other's attempts.</p>
+                <p>Below is the order I've been learning tricks in, a highlight video of what the pros can do, and a dashboard for picking where to ski next.</p>
+            </div>
+
+            <div class="card" id="progression">
+                <h2>My Trick Progression</h2>
+                <p>Freestyle tricks build on each other. Here's roughly the order I'd recommend learning them:</p>
+                <ol class="progression-list">
+                    <li><strong>Get comfortable riding switch</strong> (skiing backwards)
+                        <ul>
+                            <li>Start on easy green runs</li>
+                            <li>Look over your shoulder, not under your arm</li>
+                            <li>Practice switch stops and turns</li>
+                        </ul>
+                    </li>
+                    <li><strong>Straight airs and grabs</strong>
+                        <ul>
+                            <li>Pop off the lip instead of just rolling off</li>
+                            <li>Try a mute grab or a safety grab</li>
+                            <li>Land with your weight centered</li>
+                        </ul>
+                    </li>
+                    <li><strong>Spins: the 180 and then the 360</strong>
+                        <ul>
+                            <li>Wind up your shoulders before the takeoff</li>
+                            <li>Keep your eyes on where you'll land</li>
+                        </ul>
+                    </li>
+                    <li><strong>Rails and boxes</strong>
+                        <ul>
+                            <li>Begin on wide, flat boxes</li>
+                            <li>Keep your skis flat, never on edge</li>
+                        </ul>
+                    </li>
+                    <li><strong>Inverts</strong> (backflips, cork 540s) only with coaching, an airbag, or a trampoline first</li>
+                </ol>
+                <img src="../images/trick-diagram.png" alt="Diagram of a jump showing the takeoff, air and landing" class="inline-image">
+            </div>
+
+            <div class="card" id="video">
+                <h2>Watch the Pros</h2>
+                <p>The best of freeski big air from the Beijing 2022 Winter Olympics:</p>
+                <div class="video-frame">
+                    <iframe src="https://www.youtube.com/embed/9FaLDJaNSf4" title="The best of freeski big air at Beijing 2022" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                </div>
+            </div>
+
+            <div class="card" id="resorts">
+                <h2>Where Should I Ski Next?</h2>
+                <p>This interactive Tableau dashboard compares ski resorts around the world by difficulty, run length, and price. Hover over the bars to see details. (Dashboard by Drew Zeimetz on Tableau Public.)</p>
+                <div class="tableau-frame">
+                    <iframe src="https://public.tableau.com/views/SkiResortDashboard_16759787412330/Dashboard1?:embed=y&amp;:showVizHome=no&amp;:toolbar=bottom" title="Ski Resort Dashboard on Tableau Public" allowfullscreen></iframe>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="sidebar">
+            <div class="side-box">
+                <h3>Quick Glossary</h3>
+                <dl>
+                    <dt>Switch</dt><dd>Skiing backwards.</dd>
+                    <dt>Kicker</dt><dd>A jump built in the terrain park.</dd>
+                    <dt>Butter</dt><dd>Pressing onto ski tips or tails to spin on the snow.</dd>
+                    <dt>Cork</dt><dd>An off-axis spin, part flip and part spin.</dd>
+                </dl>
+            </div>
+            <div class="side-box">
+                <h3>My Gear</h3>
+                <ul class="gear-list">
+                    <li>Twin-tip park skis</li>
+                    <li>Helmet (always)</li>
+                    <li>Back protector</li>
+                    <li>Low-light goggles</li>
+                </ul>
+            </div>
+            <div class="side-box game-box">
+                <h3>Try It Yourself</h3>
+                <p>Can you land a switch 720? Play my ski trick game.</p>
+                <a href="webapp.html" class="play-button">Play Send It!</a>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="footer">
+        <p><a href="#top">Back to top ↑</a> · <a href="../index.html">Résumé</a> · <a href="../projects.html">Projects</a> · <a href="webapp.html">Ski Trick Game</a></p>
+        <p class="small-print">Hand-coded from a blank HTML file for IS 201.</p>
+    </div>
+
+</body>
+</html>

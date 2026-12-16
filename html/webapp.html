@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send It! Ski Trick Game</title>
+<style>
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        background: #0b2545;
+        color: #e8f2f9;
+        font-family: "Trebuchet MS", Verdana, Arial, sans-serif;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+    header {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 12px 24px;
+        background: #081a31;
+    }
+    header h1 {
+        margin: 0;
+        font-family: Impact, "Arial Black", sans-serif;
+        letter-spacing: 2px;
+        font-size: 26px;
+        color: #ffffff;
+    }
+    header h1 span { color: #f4a261; }
+    header nav a {
+        color: #cfe5f4;
+        text-decoration: none;
+        font-weight: bold;
+        margin-left: 16px;
+    }
+    header nav a:hover { color: #ffffff; text-decoration: underline; }
+    #game-wrap {
+        width: 100%;
+        max-width: 960px;
+        margin: 18px auto 0;
+        padding: 0 10px;
+    }
+    canvas {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+        touch-action: none;
+        outline: none;
+    }
+    #touch {
+        display: none;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 10px;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+    #touch .group { display: flex; gap: 8px; }
+    #touch button {
+        background: #1f5f8b;
+        color: #ffffff;
+        border: none;
+        border-radius: 10px;
+        font-size: 18px;
+        font-weight: bold;
+        width: 58px;
+        height: 54px;
+        touch-action: none;
+    }
+    #touch button.pop { background: #f4a261; color: #0b2545; width: 90px; }
+    @media (hover: none) and (pointer: coarse) { #touch { display: flex; } }
+    .help {
+        max-width: 960px;
+        width: 100%;
+        padding: 14px 20px 30px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 14px;
+    }
+    .help div {
+        background: #12345a;
+        border-radius: 10px;
+        padding: 12px 16px;
+        font-size: 15px;
+        line-height: 1.5;
+    }
+    .help h2 { margin: 0 0 6px; font-size: 17px; color: #f4a261; }
+    kbd {
+        background: #e8f2f9;
+        color: #0b2545;
+        border-radius: 4px;
+        padding: 1px 6px;
+        font-family: Consolas, monospace;
+        font-size: 13px;
+        font-weight: bold;
+    }
+</style>
+</head>
+<body>
+<header>
+    <h1>SEND <span>IT!</span></h1>
+    <nav>
+        <a href="scratch.html">← Freestyle Skiing Page</a>
+        <a href="../index.html">Résumé</a>
+    </nav>
+</header>
+
+<div id="game-wrap">
+    <canvas id="game" tabindex="0" aria-label="Ski trick game"></canvas>
+    <div id="touch">
+        <div class="group">
+            <button data-key="left">⟲</button>
+            <button data-key="right">⟳</button>
+            <button data-key="up">↺</button>
+            <button data-key="down">↻</button>
+        </div>
+        <div class="group">
+            <button data-key="grab">GRAB</button>
+            <button data-key="pop" class="pop">POP</button>
+        </div>
+    </div>
+</div>
+
+<div class="help">
+    <div>
+        <h2>Controls</h2>
+        <kbd>Space</kbd> pop off the lip<br>
+        <kbd>←</kbd> <kbd>→</kbd> spin (or <kbd>A</kbd> <kbd>D</kbd>)<br>
+        <kbd>↑</kbd> backflip, <kbd>↓</kbd> frontflip (or <kbd>W</kbd> <kbd>S</kbd>)<br>
+        <kbd>G</kbd> or <kbd>Shift</kbd> grab, <kbd>P</kbd> pause
+    </div>
+    <div>
+        <h2>How to score</h2>
+        Press <kbd>Space</kbd> right at the orange lip for a <b>Perfect pop</b> and more airtime.
+        Spin in 180° steps and finish flips upright before you touch down.
+        Odd spins (180, 540...) land you <b>switch</b>, and switch takeoffs score 30% more.
+    </div>
+    <div>
+        <h2>Combos</h2>
+        Each clean landing adds to your combo multiplier. Sketchy landings
+        (or still holding a grab when you land) reset it. Crash three times and it's game over.
+    </div>
+</div>
+
+<script>
+(() => {
+    const W = 960, H = 540, GROUND = 440, SKIER_X = 230, GRAVITY = 0.38;
+    const SPIN_RATE = 9.5, FLIP_RATE = 6.4;
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // ---------- storage (best score) ----------
+    function loadBest() {
+        try { return parseInt(localStorage.getItem('sendItBest') || '0', 10) || 0; } catch (e) { return 0; }
+    }
+    function saveBest(v) {
+        try { localStorage.setItem('sendItBest', String(v)); } catch (e) { /* ignore */ }
+    }
+
+    // ---------- input ----------
+    const keys = { left: false, right: false, up: false, down: false, grab: false };
+    const keyMap = {
+        ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+        ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+        KeyG: 'grab', ShiftLeft: 'grab', ShiftRight: 'grab'
+    };
+    window.addEventListener('keydown', e => {
+        if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+        if (keyMap[e.code]) keys[keyMap[e.code]] = true;
+        if (e.code === 'Space' && !e.repeat) pressPop();
+        if (e.code === 'Enter') startOrRestart();
+        if (e.code === 'KeyP') togglePause();
+    });
+    window.addEventListener('keyup', e => {
+        if (keyMap[e.code]) keys[keyMap[e.code]] = false;
+    });
+    canvas.addEventListener('pointerdown', () => {
+        canvas.focus();
+        if (state === 'menu' || state === 'over') startOrRestart();
+        else if (state === 'paused') togglePause();
+    });
+    document.querySelectorAll('#touch button').forEach(btn => {
+        const k = btn.dataset.key;
+        btn.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            if (k === 'pop') { if (state === 'play') pressPop(); else startOrRestart(); }
+            else keys[k] = true;
+        });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+            btn.addEventListener(ev, () => { if (k !== 'pop') keys[k] = false; }));
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden && state === 'play') togglePause();
+    });
+
+    // ---------- game state ----------
+    const SIZES = [
+        { label: 'S', w: 100, h: 38, boost: 0, mult: 1 },
+        { label: 'M', w: 120, h: 52, boost: 1.3, mult: 1.15 },
+        { label: 'L', w: 140, h: 68, boost: 2.6, mult: 1.3 }
+    ];
+    const GRABS = ['Mute', 'Safety', 'Japan', 'Tail', 'Critical', 'Octo'];
+    let state = 'menu';
+    let score, best = loadBest(), lives, combo, speed, camX, kickers, nextKickerX, jumps;
+    let crashT, shake, sk, popups = [], parts = [], bestTrick, newBest;
+    const flakes = Array.from({ length: 80 }, () => ({
+        x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.2, v: 0.5 + Math.random() * 1.2
+    }));
+
+    function reset() {
+        score = 0; lives = 3; combo = 0; speed = 6; camX = 0; jumps = 0;
+        kickers = []; nextKickerX = 700; crashT = 0; shake = 0;
+        popups = []; parts = []; bestTrick = null; newBest = false;
+        sk = { y: GROUND, vy: 0, air: false, spin: 0, flip: 0, grab: false, grabT: 0, grabName: '',
+               facing: 1, takeoffSwitch: false, angle: 0, tilt: 0, onRamp: null, kicker: null, crouch: 0 };
+        spawnKickers();
+    }
+
+    function spawnKickers() {
+        while (nextKickerX < camX + W * 2) {
+            const r = Math.random();
+            const bigChance = Math.min(0.45, 0.1 + jumps * 0.02);
+            const size = r < bigChance ? SIZES[2] : r < bigChance + 0.4 ? SIZES[1] : SIZES[0];
+            kickers.push({ x: nextKickerX, w: size.w, h: size.h, size, pop: null, popped: false });
+            nextKickerX += size.w + 620 + Math.random() * 360;
+        }
+    }
+
+    function startOrRestart() {
+        if (state === 'menu' || state === 'over') { reset(); state = 'play'; canvas.focus(); }
+    }
+    function togglePause() {
+        if (state === 'play') state = 'paused';
+        else if (state === 'paused') { state = 'play'; last = performance.now(); }
+    }
+
+    function addPopup(text, color, size, life, y) {
+        popups.push({ text, color, size, life: life || 90, max: life || 90, y: y || 170 });
+    }
+
+    function spray(x, y, n, color) {
+        for (let i = 0; i < n; i++) {
+            parts.push({ x, y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * 5, life: 40 + Math.random() * 25, color: color || '#ffffff' });
+        }
+    }
+
+    function pressPop() {
+        if (state !== 'play' || sk.air || crashT > 0) return;
+        const k = kickers.find(k => k.x + k.w - camX >= SKIER_X - 2);
+        if (!k || k.popped) return;
+        const dist = (k.x + k.w - camX) - SKIER_X;
+        if (dist > 150) return;                     // way too early, ignore
+        k.popped = true;
+        sk.crouch = 1;
+        if (dist <= 24) k.pop = 'perfect';
+        else if (dist <= 62) k.pop = 'good';
+        else k.pop = 'early';
+    }
+
+    function launch(k) {
+        const popBoost = { perfect: 3.1, good: 1.8, early: 0.7 }[k.pop] || 0;
+        sk.air = true;
+        sk.onRamp = null;
+        sk.kicker = k;
+        sk.vy = -(8.6 + speed * 0.32 + k.size.boost + popBoost);
+        sk.tilt = sk.angle;
+        sk.angle = 0;
+        sk.spin = 0; sk.flip = 0; sk.grabT = 0; sk.grabName = ''; sk.grab = false;
+        sk.takeoffSwitch = sk.facing === -1;
+        const popText = { perfect: ['PERFECT POP!', '#ffd166'], good: ['Good pop', '#cfe5f4'], early: ['Early pop', '#9fb9cf'] }[k.pop] || ['No pop', '#9fb9cf'];
+        addPopup(popText[0], popText[1], 22, 55, 120);
+    }
+
+    const mod = (a, n) => ((a % n) + n) % n;
+
+    function land() {
+        sk.air = false;
+        sk.y = GROUND;
+        sk.vy = 0;
+        const sOff = Math.min(mod(sk.spin, 180), 180 - mod(sk.spin, 180));
+        const fOff = Math.min(mod(sk.flip, 360), 360 - mod(sk.flip, 360));
+        if (fOff > 45) return crash('Landed on your head!');
+        if (sOff > 42) return crash(mod(sk.spin, 180) > 90 ? 'Over-rotated!' : 'Under-rotated!');
+
+        const halfTurns = Math.round(sk.spin / 180);
+        const spinDeg = Math.abs(halfTurns) * 180;
+        const flips = Math.round(sk.flip / 360);
+        if (halfTurns % 2 !== 0) sk.facing *= -1;
+        const grabbed = sk.grabT >= 10;
+        const k = sk.kicker;
+
+        // name the trick
+        let name = '';
+        const nFlips = Math.abs(flips);
+        const flipWord = flips < 0 ? 'Backflip' : 'Frontflip';
+        const multi = ['', '', 'Double ', 'Triple '][Math.min(nFlips, 3)];
+        if (nFlips && spinDeg >= 360) name = multi + (flips < 0 ? 'Cork ' : 'Rodeo ') + spinDeg;
+        else if (nFlips && spinDeg) name = multi + flipWord + ' ' + spinDeg;
+        else if (nFlips) name = multi + flipWord;
+        else if (spinDeg) name = String(spinDeg);
+        if (grabbed) name = name ? name + ' ' + sk.grabName : sk.grabName + ' Grab';
+        const isTrick = spinDeg > 0 || nFlips > 0 || grabbed;
+        if (!isTrick) name = 'Straight Air';
+        if (sk.takeoffSwitch && isTrick) name = 'Switch ' + name;
+
+        // score it
+        let base = 60 + spinDeg * 1.1 + nFlips * 450 + Math.min(sk.grabT * 4, 320);
+        if (nFlips && spinDeg) base += 250;
+        const clean = sOff <= 18 && fOff <= 22 && !sk.grab;
+        const quality = clean ? 1 : 0.6;
+        const popMult = { perfect: 1.25, good: 1.1 }[k.pop] || 1;
+        const switchMult = sk.takeoffSwitch && isTrick ? 1.3 : 1;
+        if (clean && isTrick) combo++;
+        else if (!clean) combo = 0;
+        const comboMult = 1 + 0.25 * Math.min(combo, 12);
+        const pts = Math.round(base * quality * popMult * k.size.mult * switchMult * comboMult / 5) * 5;
+        score += pts;
+        if (!bestTrick || pts > bestTrick.pts) bestTrick = { name, pts };
+
+        addPopup(name, '#ffffff', 34, 110, 170);
+        addPopup('+' + pts.toLocaleString(), '#ffd166', 26, 110, 210);
+        if (!clean) addPopup(sk.grab ? 'Still grabbing! Sketchy...' : 'Sketchy landing', '#f4a261', 20, 90, 245);
+        else if (combo > 1) addPopup('Combo x' + comboMult.toFixed(2), '#8ecae6', 20, 90, 245);
+        if (halfTurns % 2 !== 0) addPopup(sk.facing === -1 ? 'Riding switch' : 'Back to regular', '#cfe5f4', 16, 80, 272);
+
+        spray(SKIER_X, GROUND, 22);
+        sk.spin = 0; sk.flip = 0; sk.grab = false; sk.tilt = 0;
+        speed = Math.min(10, speed + 0.12);
+        jumps++;
+    }
+
+    function crash(reason) {
+        lives--;
+        combo = 0;
+        crashT = 85;
+        shake = 14;
+        sk.air = false;
+        sk.y = GROUND;
+        sk.crashFlip = sk.flip;
+        addPopup('YARD SALE!', '#e76f51', 40, 100, 170);
+        addPopup(reason, '#ffffff', 22, 100, 212);
+        spray(SKIER_X, GROUND, 45);
+        spray(SKIER_X, GROUND, 10, '#e76f51');
+        speed = Math.max(6, speed - 0.6);
+        jumps++;
+    }
+
+    function gameOver() {
+        state = 'over';
+        if (score > best) { best = score; newBest = true; saveBest(best); }
+    }
+
+    // ---------- update ----------
+    function update(k) {
+        flakes.forEach(f => {
+            f.y += f.v * k;
+            f.x -= ((state === 'play' ? speed * 0.25 : 0.4) + f.r * 0.1) * k;
+            if (f.y > H) { f.y = -5; f.x = Math.random() * W; }
+            if (f.x < -5) f.x = W + 5;
+        });
+        parts.forEach(p => { p.x += (p.vx - (state === 'play' ? speed * 0.4 : 0)) * k; p.vy += 0.25 * k; p.y += p.vy * k; p.life -= k; });
+        parts = parts.filter(p => p.life > 0);
+        popups.forEach(p => { p.life -= k; });
+        popups = popups.filter(p => p.life > 0);
+        if (shake > 0) shake = Math.max(0, shake - 0.6 * k);
+
+        if (state !== 'play') return;
+
+        if (crashT > 0) {
+            camX += speed * 0.25 * k;
+            crashT -= k;
+            if (crashT <= 0) {
+                if (lives <= 0) { gameOver(); return; }
+                sk.facing = 1;
+                sk.angle = 0;
+                sk.onRamp = null;
+                // clear any kicker that is right on top of the skier
+                kickers = kickers.filter(kk => kk.x - camX > SKIER_X + 60 || kk.x + kk.w - camX < SKIER_X);
+            }
+            return;
+        }
+
+        camX += speed * k;
+        kickers = kickers.filter(kk => kk.x + kk.w - camX > -200);
+        spawnKickers();
+        sk.crouch = Math.max(0, sk.crouch - 0.08 * k);
+
+        if (!sk.air) {
+            const kk = kickers.find(kk => SKIER_X >= kk.x - camX && SKIER_X <= kk.x - camX + kk.w);
+            if (kk) {
+                const t = (SKIER_X - (kk.x - camX)) / kk.w;
+                sk.y = GROUND - kk.h * t;
+                sk.angle = -Math.atan2(kk.h, kk.w);
+                sk.onRamp = kk;
+            } else if (sk.onRamp) {
+                launch(sk.onRamp);
+            } else {
+                sk.y = GROUND;
+                sk.angle = 0;
+            }
+        }
+
+        if (sk.air) {
+            if (keys.left) sk.spin -= SPIN_RATE * k;
+            if (keys.right) sk.spin += SPIN_RATE * k;
+            if (keys.up) sk.flip -= FLIP_RATE * k;
+            if (keys.down) sk.flip += FLIP_RATE * k;
+            if (keys.grab) {
+                if (!sk.grabName) sk.grabName = GRABS[Math.floor(Math.random() * GRABS.length)];
+                sk.grab = true;
+                sk.grabT += k;
+            } else sk.grab = false;
+            sk.tilt *= Math.pow(0.94, k);
+            sk.vy += GRAVITY * k;
+            sk.y += sk.vy * k;
+            if (sk.y >= GROUND && sk.vy > 0) land();
+        }
+    }
+
+    // ---------- drawing ----------
+    function hash(i) {
+        const s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+        return s - Math.floor(s);
+    }
+
+    function drawLayer(offset, spacing, baseY, heightFn, color) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(-10, H);
+        const i0 = Math.floor(offset / spacing) - 1;
+        for (let j = 0; j <= W / spacing + 3; j++) {
+            const i = i0 + j;
+            ctx.lineTo(i * spacing - offset, baseY - heightFn(i));
+        }
+        ctx.lineTo(W + 10, H);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    function drawBackground(oy) {
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#0b2545');
+        g.addColorStop(0.6, '#3a7ca5');
+        g.addColorStop(1, '#cfe8f5');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(255, 246, 213, 0.9)';
+        ctx.beginPath();
+        ctx.arc(700, 80 + oy * 0.2, 34, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(0, oy * 0.4);
+        drawLayer(camX * 0.08, 90, 340, i => 120 + 70 * Math.sin(i * 0.9) + 50 * hash(i), '#5b7fa0');
+        // snow caps
+        const off = camX * 0.08, i0 = Math.floor(off / 90) - 1;
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        for (let j = 0; j <= W / 90 + 3; j++) {
+            const i = i0 + j, h = 120 + 70 * Math.sin(i * 0.9) + 50 * hash(i);
+            const prev = 120 + 70 * Math.sin((i - 1) * 0.9) + 50 * hash(i - 1);
+            const next = 120 + 70 * Math.sin((i + 1) * 0.9) + 50 * hash(i + 1);
+            if (h > prev && h > next && h > 150) {
+                const x = i * 90 - off, y = 340 - h;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x + 22, y + 22 * (h - next) / 90 + 4);
+                ctx.lineTo(x + 6, y + 18);
+                ctx.lineTo(x - 8, y + 24);
+                ctx.lineTo(x - 22, y + 22 * (h - prev) / 90 + 4);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(0, oy * 0.7);
+        drawLayer(camX * 0.25, 120, 420, i => 70 + 40 * Math.sin(i * 0.6) + 30 * hash(i + 9), '#89a9c4');
+        // trees
+        const toff = camX * 0.5, t0 = Math.floor(toff / 70) - 1;
+        ctx.fillStyle = '#1b4332';
+        for (let j = 0; j <= W / 70 + 3; j++) {
+            const i = t0 + j;
+            if (hash(i * 3.7) < 0.45) continue;
+            const x = i * 70 - toff + hash(i) * 30, s = 0.7 + hash(i + 2) * 0.6;
+            ctx.beginPath();
+            ctx.moveTo(x, 425 - 52 * s);
+            ctx.lineTo(x + 16 * s, 428);
+            ctx.lineTo(x - 16 * s, 428);
+            ctx.closePath();
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function drawGround() {
+        const g = ctx.createLinearGradient(0, GROUND, 0, H + 200);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(1, '#c9dcea');
+        ctx.fillStyle = g;
+        ctx.fillRect(-20, GROUND, W + 40, H + 300);
+        ctx.strokeStyle = '#b8cfe0';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, GROUND);
+        ctx.lineTo(W, GROUND);
+        ctx.stroke();
+        // ski tracks
+        ctx.strokeStyle = 'rgba(160, 190, 212, 0.6)';
+        ctx.lineWidth = 2;
+        const off = camX % 60;
+        for (let x = -off; x < W; x += 60) {
+            ctx.beginPath();
+            ctx.moveTo(x, GROUND + 26);
+            ctx.lineTo(x + 30, GROUND + 26);
+            ctx.moveTo(x + 20, GROUND + 56);
+            ctx.lineTo(x + 44, GROUND + 56);
+            ctx.stroke();
+        }
+    }
+
+    function drawKicker(kk) {
+        const x = kk.x - camX;
+        if (x > W + 50 || x + kk.w < -50) return;
+        // flag marking the start of the jump
+        ctx.strokeStyle = '#0b2545';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x - 40, GROUND);
+        ctx.lineTo(x - 40, GROUND - 46);
+        ctx.stroke();
+        ctx.fillStyle = '#f4a261';
+        ctx.beginPath();
+        ctx.moveTo(x - 40, GROUND - 46);
+        ctx.lineTo(x - 18, GROUND - 40);
+        ctx.lineTo(x - 40, GROUND - 34);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#0b2545';
+        ctx.font = 'bold 12px Verdana, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(kk.size.label, x - 31, GROUND - 52);
+
+        // ramp body
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#9fb9cf';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, GROUND);
+        ctx.lineTo(x + kk.w, GROUND - kk.h);
+        ctx.lineTo(x + kk.w + 8, GROUND - kk.h + 6);
+        ctx.lineTo(x + kk.w + 22, GROUND);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(58, 124, 165, 0.15)';
+        ctx.beginPath();
+        ctx.moveTo(x + kk.w, GROUND - kk.h);
+        ctx.lineTo(x + kk.w + 8, GROUND - kk.h + 6);
+        ctx.lineTo(x + kk.w + 22, GROUND);
+        ctx.lineTo(x + kk.w, GROUND);
+        ctx.closePath();
+        ctx.fill();
+
+        // pop zones along the ramp surface
+        const pt = d => [x + kk.w - d, GROUND - kk.h * (kk.w - d) / kk.w];
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(244, 162, 97, 0.45)';
+        let a = pt(62), b = pt(24);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        ctx.strokeStyle = '#f4a261';
+        a = pt(24); b = pt(0);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        ctx.lineCap = 'butt';
+    }
+
+    function drawSkier(x, y, opts) {
+        const { angle = 0, spin = 0, flip = 0, facing = 1, grab = false, crouch = 0, air = false } = opts;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        // rotate flips around the skier's middle
+        ctx.translate(0, -28);
+        ctx.rotate(flip * Math.PI / 180);
+        ctx.translate(0, 28);
+        let sx = Math.cos(spin * Math.PI / 180) * facing;
+        if (Math.abs(sx) < 0.08) sx = sx < 0 ? -0.08 : 0.08;
+        ctx.scale(sx, 1);
+
+        const c = grab ? 0.9 : crouch;
+        const hipY = -30 + 9 * c;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // skis (twin tips)
+        ctx.strokeStyle = '#0b2545';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-36, -7);
+        ctx.quadraticCurveTo(-31, 0, -24, 0);
+        ctx.lineTo(24, 0);
+        ctx.quadraticCurveTo(31, 0, 36, -7);
+        ctx.stroke();
+
+        // legs
+        ctx.strokeStyle = '#264653';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(0, -3);
+        ctx.lineTo(7 + 4 * c, hipY + 13);
+        ctx.lineTo(-2, hipY);
+        ctx.stroke();
+
+        // torso
+        ctx.strokeStyle = '#e76f51';
+        ctx.lineWidth = 11;
+        ctx.beginPath();
+        ctx.moveTo(-2, hipY);
+        ctx.lineTo(5 + 4 * c, hipY - 19);
+        ctx.stroke();
+
+        // arms and poles
+        const shX = 5 + 4 * c, shY = hipY - 16;
+        ctx.strokeStyle = '#e76f51';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(shX, shY);
+        if (grab) {
+            ctx.lineTo(16, hipY + 4);
+            ctx.lineTo(20, -3);
+        } else if (air) {
+            ctx.lineTo(-10, shY - 4);
+            ctx.lineTo(-20, shY - 12);
+        } else {
+            ctx.lineTo(-6, shY + 8);
+            ctx.lineTo(-12, shY + 14);
+        }
+        ctx.stroke();
+        if (!grab) {
+            ctx.strokeStyle = '#495057';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            if (air) { ctx.moveTo(-20, shY - 12); ctx.lineTo(-44, shY - 2); }
+            else { ctx.moveTo(-12, shY + 14); ctx.lineTo(-30, -2); }
+            ctx.stroke();
+        }
+
+        // head, helmet and goggles
+        ctx.fillStyle = '#2a9d8f';
+        ctx.beginPath();
+        ctx.arc(shX + 3, shY - 13, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(shX + 5, shY - 15, 6, 4);
+        ctx.restore();
+    }
+
+    function drawCrashed() {
+        const t = 1 - crashT / 85;
+        ctx.save();
+        ctx.translate(SKIER_X + t * 40, GROUND - 6);
+        ctx.rotate(Math.PI / 2 + Math.sin(t * 10) * 0.2 * (1 - t));
+        ctx.fillStyle = '#e76f51';
+        ctx.fillRect(-6, -14, 12, 22);
+        ctx.fillStyle = '#264653';
+        ctx.fillRect(-5, 6, 10, 18);
+        ctx.fillStyle = '#2a9d8f';
+        ctx.beginPath();
+        ctx.arc(0, -22, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        // scattered skis and poles
+        ctx.strokeStyle = '#0b2545';
+        ctx.lineWidth = 4;
+        ctx.save();
+        ctx.translate(SKIER_X - 30 + t * 30, GROUND - 4);
+        ctx.rotate(-0.4);
+        ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(28, 0); ctx.stroke();
+        ctx.restore();
+        ctx.save();
+        ctx.translate(SKIER_X + 90 + t * 20, GROUND - 3);
+        ctx.rotate(0.25);
+        ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(28, 0); ctx.stroke();
+        ctx.restore();
+    }
+
+    function drawHUD() {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(8, 26, 49, 0.55)';
+        roundRect(14, 12, 210, 62, 10);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 26px Verdana, Arial, sans-serif';
+        ctx.fillText(score.toLocaleString(), 28, 44);
+        ctx.font = '13px Verdana, Arial, sans-serif';
+        ctx.fillStyle = '#cfe5f4';
+        ctx.fillText('BEST ' + Math.max(best, score).toLocaleString() + '   SPEED ' + Math.round(speed * 6) + ' km/h', 28, 64);
+
+        // lives
+        for (let i = 0; i < 3; i++) {
+            ctx.fillStyle = i < lives ? '#e76f51' : 'rgba(255,255,255,0.25)';
+            ctx.beginPath();
+            ctx.arc(W - 30 - i * 30, 32, 10, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        if (combo > 1) {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#8ecae6';
+            ctx.font = 'bold 18px Verdana, Arial, sans-serif';
+            ctx.fillText('COMBO x' + (1 + 0.25 * Math.min(combo, 12)).toFixed(2), W - 18, 70);
+        }
+        if (sk.facing === -1) {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#ffd166';
+            ctx.font = 'bold 15px Verdana, Arial, sans-serif';
+            ctx.fillText('SWITCH', W - 18, 92);
+        }
+        // live trick readout while in the air
+        if (sk.air) {
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 18px Verdana, Arial, sans-serif';
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            const spinShown = Math.round(Math.abs(sk.spin) / 10) * 10;
+            const flipShown = Math.round(Math.abs(sk.flip) / 10) * 10;
+            let t = 'Spin ' + spinShown + '°';
+            if (flipShown) t += '   Flip ' + flipShown + '°';
+            if (sk.grab) t += '   ' + sk.grabName + '!';
+            ctx.fillText(t, W / 2, 40);
+        }
+        popups.forEach(p => {
+            const a = Math.min(1, p.life / 25);
+            const rise = (1 - p.life / p.max) * 30;
+            ctx.globalAlpha = a;
+            ctx.textAlign = 'center';
+            ctx.font = 'bold ' + p.size + 'px Verdana, Arial, sans-serif';
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = 'rgba(8, 26, 49, 0.7)';
+            ctx.strokeText(p.text, W / 2, p.y - rise);
+            ctx.fillStyle = p.color;
+            ctx.fillText(p.text, W / 2, p.y - rise);
+            ctx.globalAlpha = 1;
+        });
+    }
+
+    function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    function overlay(lines) {
+        ctx.fillStyle = 'rgba(8, 26, 49, 0.72)';
+        ctx.fillRect(0, 0, W, H);
+        ctx.textAlign = 'center';
+        let y = 150;
+        lines.forEach(([text, size, color, gap]) => {
+            ctx.font = (size >= 30 ? 'bold ' : '') + size + 'px ' + (size >= 50 ? 'Impact, "Arial Black", sans-serif' : 'Verdana, Arial, sans-serif');
+            ctx.fillStyle = color;
+            ctx.fillText(text, W / 2, y);
+            y += gap;
+        });
+    }
+
+    function draw() {
+        const oy = sk ? Math.max(0, 150 - sk.y) : 0;
+        const sxk = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+        const syk = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+        ctx.save();
+        ctx.translate(sxk, syk);
+        drawBackground(oy);
+        ctx.save();
+        ctx.translate(0, oy);
+        drawGround();
+        if (state === 'menu') {
+            kickers = kickers || [];
+        }
+        if (kickers) kickers.forEach(drawKicker);
+        if (sk && state !== 'menu') {
+            if (crashT > 0 || (state === 'over' && lives <= 0)) drawCrashed();
+            else drawSkier(SKIER_X, sk.y, {
+                angle: sk.air ? sk.tilt : sk.angle, spin: sk.spin, flip: sk.flip, facing: sk.facing,
+                grab: sk.grab, crouch: sk.crouch, air: sk.air
+            });
+        } else {
+            drawSkier(SKIER_X, GROUND, { crouch: 0.2 });
+        }
+        parts.forEach(p => {
+            ctx.globalAlpha = Math.min(1, p.life / 20);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, 3, 3);
+        });
+        ctx.globalAlpha = 1;
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        flakes.forEach(f => { ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); });
+        ctx.restore();
+
+        if (state === 'play' || state === 'paused') drawHUD();
+        if (state === 'menu') {
+            overlay([
+                ['SEND IT!', 72, '#ffffff', 52],
+                ['A freestyle skiing trick game', 20, '#cfe5f4', 50],
+                ['Space: pop      ← →: spin      ↑ ↓: flip      G: grab', 18, '#ffffff', 34],
+                ['Pop on the orange lip, finish your rotation, and land clean to build combos.', 16, '#cfe5f4', 60],
+                ['Press Enter or click to drop in', 24, '#f4a261', 40],
+                ['Best: ' + best.toLocaleString(), 16, '#9fb9cf', 0]
+            ]);
+        } else if (state === 'paused') {
+            overlay([['PAUSED', 60, '#ffffff', 50], ['Press P or click to keep riding', 20, '#cfe5f4', 0]]);
+        } else if (state === 'over') {
+            overlay([
+                ['SESSION OVER', 60, '#ffffff', 60],
+                ['Score: ' + score.toLocaleString(), 32, '#ffd166', 40],
+                [newBest ? 'New personal best!' : 'Best: ' + best.toLocaleString(), 20, newBest ? '#8ecae6' : '#cfe5f4', 36],
+                [bestTrick ? 'Best trick: ' + bestTrick.name + ' (' + bestTrick.pts.toLocaleString() + ')' : 'No tricks landed... yet', 18, '#ffffff', 60],
+                ['Press Enter or click to ride again', 24, '#f4a261', 0]
+            ]);
+        }
+    }
+
+    // ---------- main loop ----------
+    reset();
+    state = 'menu';
+    let last = performance.now();
+    function loop(now) {
+        const k = Math.min((now - last) / 16.667, 3);
+        last = now;
+        if (state !== 'paused') update(k);
+        draw();
+        requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

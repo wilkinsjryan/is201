@@ -1,0 +1,62 @@
+/* Custom CSS 1: my overrides for the Start Bootstrap Resume theme.
+   Swaps the theme's orange for a glacier blue to match the skiing theme. */
+
+:root {
+  --bs-primary: #1f5f8b;
+  --bs-primary-rgb: 31, 95, 139;
+  --bs-link-color: #1f5f8b;
+  --bs-link-hover-color: #154463;
+}
+
+.bg-primary {
+  background-color: #1f5f8b !important;
+}
+
+.text-primary {
+  color: #1f5f8b !important;
+}
+
+#sideNav {
+  background: linear-gradient(180deg, #0b2545 0%, #1f5f8b 100%) !important;
+}
+
+#sideNav .nav-divider {
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+.social-icons .social-icon:hover {
+  background-color: #1f5f8b;
+}
+
+.resume-bullets {
+  padding-left: 1.2rem;
+  margin-bottom: 0;
+}
+
+.resume-bullets li {
+  margin-bottom: 0.35rem;
+}
+
+.project-card {
+  border: none;
+  border-left: 4px solid #1f5f8b;
+  box-shadow: 0 4px 14px rgba(11, 37, 69, 0.08);
+}
+
+.btn-primary {
+  --bs-btn-bg: #1f5f8b;
+  --bs-btn-border-color: #1f5f8b;
+  --bs-btn-hover-bg: #154463;
+  --bs-btn-hover-border-color: #154463;
+  --bs-btn-active-bg: #154463;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: #1f5f8b;
+  --bs-btn-border-color: #1f5f8b;
+  --bs-btn-hover-bg: #1f5f8b;
+  --bs-btn-hover-border-color: #1f5f8b;
+  --bs-btn-active-bg: #1f5f8b;
+}
