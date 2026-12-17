@@ -246,6 +246,7 @@
     let score, best = loadBest(), lives, combo, speed, camX, camY, camOff, kickers, rails, jumps;
     let ter, terX0, genX, curSlope, lastChunk;
     let crashT, shake, sk, popups = [], parts = [], bestTrick, newBest, viewL = -20, viewR = W + 20;
+    let slowMo = 1, railZoom = 1;
     const flakes = Array.from({ length: 80 }, () => ({
         x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.2, v: 0.5 + Math.random() * 1.2
     }));
@@ -373,6 +374,7 @@
 
     function reset() {
         score = 0; lives = 3; combo = 0; speed = 7; camX = 0; jumps = 0;
+        slowMo = 1; railZoom = 1;
         kickers = []; rails = []; crashT = 0; shake = 0;
         popups = []; parts = []; bestTrick = null; newBest = false;
         terX0 = -600; genX = terX0; ter = [0]; curSlope = 0.07; lastChunk = 'terrain';
@@ -471,7 +473,7 @@
         sk.lastRail = r;
         sk.wy = railY(r, skX);
         const stance = straight ? 'fifty' : rel * sk.facing > 0 ? 'board' : 'lip';
-        sk.rail = { r, stance, names: [stance], held: 10, t: 0, pts: 0, bal: (Math.random() - 0.5) * 0.3, balV: 0,
+        sk.rail = { r, stance, names: [stance], held: 10, t: 0, pts: 0, bal: (Math.random() - 0.5) * 0.3, balV: 0, shown: 0, phase: Math.random() * Math.PI * 2,
                     entryDeg, swaps: 0, kinked: false, switchIn: sk.takeoffSwitch };
         spray(SKIER_X, sk.wy - camY, 8, '#e9ecef');
     }
@@ -492,16 +494,19 @@
         // the kink knocks you off balance
         if (r.kind === 'kink' && !R.kinked && skX >= r.pts[1][0]) {
             R.kinked = true;
-            R.balV += (Math.random() < 0.5 ? -1 : 1) * 0.03;
+            R.balV += (Math.random() < 0.5 ? -1 : 1) * 0.02;
         }
-        // balance tips further the more off-center you are; left/right push it back
-        R.balV += (R.bal * 0.018 + (Math.random() - 0.5) * 0.026 * r.type.wobble) * k;
+        // balance: a slow, smooth lean that wanders side to side, a gentle pull away from center,
+        // and left/right to push back. Heavy damping keeps it from overshooting.
+        const drift = Math.sin(R.t * 0.05 + R.phase) * 0.006 * r.type.wobble;
+        R.balV += (R.bal * 0.01 + drift) * k;
         if (R.t > 8) {
-            if (keys.left) R.balV -= 0.0055 * k;
-            if (keys.right) R.balV += 0.0055 * k;
+            if (keys.left) R.balV -= 0.006 * k;
+            if (keys.right) R.balV += 0.006 * k;
         }
-        R.balV *= Math.pow(0.97, k);
+        R.balV *= Math.pow(0.88, k);
         R.bal += R.balV * k;
+        R.shown += (R.bal - R.shown) * Math.min(1, 0.35 * k);
         if (Math.abs(R.bal) >= 1) return crash('Lost your balance!');
         R.pts += STANCES[R.stance].rate * r.type.mult * k;
     }
@@ -634,6 +639,11 @@
 
     // ---------- update ----------
     function update(k) {
+        // ease into slow motion and a slight zoom while sliding a rail or box
+        const onRail = state === 'play' && sk.rail;
+        slowMo += ((onRail ? 0.55 : 1) - slowMo) * Math.min(1, 0.1 * k);
+        railZoom += ((onRail ? 1.15 : 1) - railZoom) * Math.min(1, 0.08 * k);
+        k *= slowMo;
         flakes.forEach(f => {
             f.y += f.v * k;
             f.x -= ((state === 'play' ? speed * 0.25 : 0.4) + f.r * 0.1) * k;
@@ -1047,16 +1057,32 @@
         }
     }
 
-    function drawBalance(y) {
-        const R = sk.rail, cy = y - 88;
-        ctx.fillStyle = 'rgba(8, 26, 49, 0.6)';
-        roundRect(SKIER_X - 50, cy - 7, 100, 14, 7);
-        ctx.fillStyle = 'rgba(142, 202, 230, 0.55)';
-        roundRect(SKIER_X - 16, cy - 4, 32, 8, 4);
-        ctx.fillStyle = Math.abs(R.bal) > 0.7 ? '#e76f51' : '#ffd166';
-        ctx.beginPath();
-        ctx.arc(SKIER_X + R.bal * 44, cy, 5, 0, Math.PI * 2);
-        ctx.fill();
+    // big balance bar along the bottom of the screen while on a rail or box
+    function drawBalance(R) {
+        const cx = W / 2, cy = H - 44, half = 210;
+        ctx.fillStyle = 'rgba(8, 26, 49, 0.7)';
+        roundRect(cx - half - 44, cy - 42, (half + 44) * 2, 76, 14);
+        ctx.fillStyle = '#e76f51';
+        roundRect(cx - half, cy - 11, half * 2, 22, 11);
+        ctx.fillStyle = '#ffd166';
+        roundRect(cx - half * 0.7, cy - 11, half * 1.4, 22, 4);
+        ctx.fillStyle = '#8ecae6';
+        roundRect(cx - half * 0.35, cy - 11, half * 0.7, 22, 4);
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 13px Verdana, Arial, sans-serif';
+        ctx.fillStyle = '#cfe5f4';
+        ctx.fillText('BALANCE', cx, cy - 25);
+        ctx.font = 'bold 22px Verdana, Arial, sans-serif';
+        ctx.fillStyle = keys.left ? '#ffffff' : 'rgba(255,255,255,0.45)';
+        ctx.fillText('←', cx - half - 22, cy + 8);
+        ctx.fillStyle = keys.right ? '#ffffff' : 'rgba(255,255,255,0.45)';
+        ctx.fillText('→', cx + half + 22, cy + 8);
+        // the marker
+        const x = cx + Math.max(-1, Math.min(1, R.shown)) * half;
+        ctx.fillStyle = '#0b2545';
+        roundRect(x - 7, cy - 20, 14, 40, 6);
+        ctx.fillStyle = '#ffffff';
+        roundRect(x - 4, cy - 17, 8, 34, 4);
     }
 
     function drawCrashed() {
@@ -1128,6 +1154,7 @@
             let t = (R.entryDeg ? R.entryDeg + ' On ' : '') + STANCES[R.stance].name + '   ' + Math.round(R.pts);
             if (R.r.x1 - (camX + SKIER_X) <= 110) t += '   POP OUT!';
             ctx.fillText(t, W / 2, 40);
+            drawBalance(R);
         } else if (sk.air) {
             const spinShown = Math.round(Math.abs(sk.spin) / 10) * 10;
             const flipShown = Math.round(Math.abs(sk.flip) / 10) * 10;
@@ -1178,7 +1205,7 @@
     function draw() {
         const skY = sk.wy - camY;
         const gS = gy(SKIER_X), gap = Math.max(0, gS - skY);
-        const zoom = Math.max(0.62, Math.min(1, 320 / gap));
+        const zoom = Math.max(0.62, Math.min(1, 320 / gap)) * railZoom;
         // shift the world down so the skier never leaves the top of the screen
         const oy = Math.max(0, 150 + zoom * gap - gS);
         const sxk = shake > 0 ? (Math.random() - 0.5) * shake : 0;
@@ -1207,7 +1234,6 @@
                 angle: sk.air ? sk.tilt : sk.angle, spin: sk.spin, flip: sk.flip, facing: sk.facing,
                 grab: sk.grab, crouch: R ? 0.5 : sk.crouch, air: sk.air, press
             });
-            if (R) drawBalance(skY);
         }
         parts.forEach(p => {
             ctx.globalAlpha = Math.min(1, p.life / 20);
