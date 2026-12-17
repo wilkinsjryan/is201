@@ -82,6 +82,14 @@
                 </div>
             </div>
 
+            <div class="card" id="resorts">
+                <h2>Where Should I Ski Next?</h2>
+                <p>This interactive Tableau dashboard compares ski resorts around the world by difficulty, run length, and price. Hover over the bars to see details, and scroll inside the box to see the whole dashboard. (Dashboard by Drew Zeimetz on Tableau Public.)</p>
+                <div class="tableau-frame">
+                    <iframe src="https://public.tableau.com/views/SkiResortDashboard_16759787412330/Dashboard1?:embed=y&amp;:showVizHome=no&amp;:toolbar=bottom" title="Ski Resort Dashboard on Tableau Public" allowfullscreen></iframe>
+                </div>
+            </div>
+
         </div>
 
         <div class="sidebar">
@@ -112,30 +120,22 @@
 
     </div>
 
-    <!-- Full-width row so the 1000px-wide Tableau dashboard has room -->
-    <div class="wide-section">
-        <div class="card" id="resorts">
-            <h2>Where Should I Ski Next?</h2>
-            <p>This interactive Tableau dashboard compares ski resorts around the world by difficulty, run length, and price. Hover over the bars to see details. (Dashboard by Drew Zeimetz on Tableau Public.)</p>
-            <div class="tableau-frame">
-                <iframe src="https://public.tableau.com/views/SkiResortDashboard_16759787412330/Dashboard1?:embed=y&amp;:showVizHome=no&amp;:toolbar=bottom" title="Ski Resort Dashboard on Tableau Public" scrolling="no" allowfullscreen></iframe>
-            </div>
-        </div>
-    </div>
-
     <div class="footer">
         <p><a href="#top">Back to top ↑</a> · <a href="../index.html">Résumé</a> · <a href="../projects.html">Projects</a> · <a href="webapp.html">Ski Trick Game</a></p>
         <p class="small-print">Hand-coded from a blank HTML file for IS 201.</p>
     </div>
 
     <script>
-        // The dashboard is a fixed 1000 x 2430 px; scale it down to fit narrower screens
+        // The dashboard is a fixed 1000 x 2430 px. Scale it so its full width fits the card,
+        // and keep the box about one screen tall so you scroll through it inside the box.
         const vizFrame = document.querySelector('.tableau-frame');
         const viz = vizFrame.querySelector('iframe');
         function fitViz() {
             const scale = Math.min(1, vizFrame.clientWidth / 1000);
+            const boxHeight = Math.min(window.innerHeight * 0.8, 2430 * scale);
+            vizFrame.style.height = boxHeight + 'px';
             viz.style.transform = 'scale(' + scale + ')';
-            vizFrame.style.height = Math.ceil(2430 * scale) + 'px';
+            viz.style.height = (boxHeight / scale) + 'px';
         }
         fitViz();
         window.addEventListener('resize', fitViz);

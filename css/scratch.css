@@ -162,25 +162,19 @@ a {
     border-radius: 8px;
 }
 
-/* Full-width row below the two columns */
-.wide-section {
-    max-width: 1200px;
-    margin: 0 auto 30px;
-    padding: 0 20px;
-    box-sizing: border-box;
-}
-
-/* Tableau dashboard: shown at its real size (1000 x 2430), scaled down by a script on small screens */
+/* Tableau dashboard (1000px wide): a script scales it to the card's width,
+   and you scroll through it inside this box */
 .tableau-frame {
-    max-width: 1000px;
-    height: 2430px;
-    margin: 0 auto;
+    height: 80vh;
     overflow: hidden;
+    border: 1px solid #c9dbe8;
+    border-radius: 8px;
 }
 
 .tableau-frame iframe {
+    display: block;
     width: 1000px;
-    height: 2430px;
+    height: 100%;
     border: none;
     transform-origin: top left;
 }
