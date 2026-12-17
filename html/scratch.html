@@ -72,7 +72,6 @@
                     </li>
                     <li><strong>Inverts</strong> (backflips, cork 540s) only with coaching, an airbag, or a trampoline first</li>
                 </ol>
-                <img src="../images/trick-diagram.png" alt="Diagram of a jump showing the takeoff, air and landing" class="inline-image">
             </div>
 
             <div class="card" id="video">
@@ -80,14 +79,6 @@
                 <p>The best of freeski big air from the Beijing 2022 Winter Olympics:</p>
                 <div class="video-frame">
                     <iframe src="https://www.youtube.com/embed/9FaLDJaNSf4" title="The best of freeski big air at Beijing 2022" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-                </div>
-            </div>
-
-            <div class="card" id="resorts">
-                <h2>Where Should I Ski Next?</h2>
-                <p>This interactive Tableau dashboard compares ski resorts around the world by difficulty, run length, and price. Hover over the bars to see details. (Dashboard by Drew Zeimetz on Tableau Public.)</p>
-                <div class="tableau-frame">
-                    <iframe src="https://public.tableau.com/views/SkiResortDashboard_16759787412330/Dashboard1?:embed=y&amp;:showVizHome=no&amp;:toolbar=bottom" title="Ski Resort Dashboard on Tableau Public" allowfullscreen></iframe>
                 </div>
             </div>
 
@@ -121,10 +112,34 @@
 
     </div>
 
+    <!-- Full-width row so the 1000px-wide Tableau dashboard has room -->
+    <div class="wide-section">
+        <div class="card" id="resorts">
+            <h2>Where Should I Ski Next?</h2>
+            <p>This interactive Tableau dashboard compares ski resorts around the world by difficulty, run length, and price. Hover over the bars to see details. (Dashboard by Drew Zeimetz on Tableau Public.)</p>
+            <div class="tableau-frame">
+                <iframe src="https://public.tableau.com/views/SkiResortDashboard_16759787412330/Dashboard1?:embed=y&amp;:showVizHome=no&amp;:toolbar=bottom" title="Ski Resort Dashboard on Tableau Public" scrolling="no" allowfullscreen></iframe>
+            </div>
+        </div>
+    </div>
+
     <div class="footer">
         <p><a href="#top">Back to top ↑</a> · <a href="../index.html">Résumé</a> · <a href="../projects.html">Projects</a> · <a href="webapp.html">Ski Trick Game</a></p>
         <p class="small-print">Hand-coded from a blank HTML file for IS 201.</p>
     </div>
+
+    <script>
+        // The dashboard is a fixed 1000 x 2430 px; scale it down to fit narrower screens
+        const vizFrame = document.querySelector('.tableau-frame');
+        const viz = vizFrame.querySelector('iframe');
+        function fitViz() {
+            const scale = Math.min(1, vizFrame.clientWidth / 1000);
+            viz.style.transform = 'scale(' + scale + ')';
+            vizFrame.style.height = Math.ceil(2430 * scale) + 'px';
+        }
+        fitViz();
+        window.addEventListener('resize', fitViz);
+    </script>
 
 </body>
 </html>
